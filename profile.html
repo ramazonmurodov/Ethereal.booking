@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои Бронирования — ETHEREAL</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-left">
+            <a href="index.html" class="logo-link">ETHEREAL</a>
+        </div>
+        <div class="nav-right" id="nav-content">
+            </div>
+    </nav>
+
+    <main class="container">
+        <header style="padding: 4rem 0;">
+            <h1 style="font-weight: 200; font-size: 2.5rem; margin: 0;">ВАШИ ПОЕЗДКИ</h1>
+            <p id="welcome-msg" style="opacity: 0.6; text-transform: none; font-size: 11px; letter-spacing: 0.1em; margin-top: 10px;"></p>
+        </header>
+
+        <div id="bookings-list" class="grid">
+            <p>Загрузка данных...</p>
+        </div>
+    </main>
+
+    <div id="editModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
+        <div class="auth-card" style="margin: 0; width: 350px;">
+            <h3 style="font-weight: 300; margin-bottom: 20px;">ИЗМЕНИТЬ ДАТЫ</h3>
+            <input type="hidden" id="edit-booking-id">
+
+            <label style="font-size: 9px; display: block; text-align: left; color: #888; margin-bottom: 5px;">НОВЫЙ ЗАЕЗД</label>
+            <input type="date" id="new-check-in">
+
+            <label style="font-size: 9px; display: block; text-align: left; color: #888; margin-bottom: 5px;">НОВЫЙ ВЫЕЗД</label>
+            <input type="date" id="new-check-out">
+
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button onclick="saveChanges()" style="flex: 1; background: #333; color: white;">Сохранить</button>
+                <button onclick="closeModal()" style="flex: 1;">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Функция обновления навигации (такая же как в index.html)
+        function updateNav() {
+            const token = localStorage.getItem('access_token');
+            const userName = localStorage.getItem('user_name') || 'Гость';
+            const nav = document.getElementById('nav-content');
+
+            if (token) {
+                const firstLetter = userName.charAt(0).toUpperCase();
+                nav.innerHTML = `
+                    <a href="index.html" class="nav-item">Отели</a>
+                    <a href="profile.html" class="nav-item" style="text-decoration: none;">Брони</a>
+                    <div class="profile-wrapper">
+                        <div class="user-text">
+                            <span>Ваш профиль</span>
+                            <b>${userName}</b>
+                        </div>
+                        <div class="avatar-circle">${firstLetter}</div>
+                        <div class="dropdown-content">
+                            <a href="#" onclick="logout()">Выйти из аккаунта</a>
+                        </div>
+                    </div>
+                `;
+            } else {
+                window.location.href = 'login.html';
+            }
+        }
+
+        function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+
+        async function fetchMyBookings() {
+            const token = localStorage.getItem('access_token');
+            const name = localStorage.getItem('user_name');
+            if (!token) { window.location.href = 'login.html'; return; }
+
+            document.getElementById('welcome-msg').innerText = `Добро пожаловать, ${name}`;
+
+            try {
+                const response = await fetch('/bookings/', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.status === 401) { logout(); return; }
+
+                const bookings = await response.json();
+                const list = document.getElementById('bookings-list');
+
+                if (!bookings.length) {
+                    list.innerHTML = '<p style="grid-column: 1/-1; text-align: center; opacity: 0.5;">У вас пока нет активных бронирований.</p>';
+                    return;
+                }
+
+                list.innerHTML = bookings.map(b => `
+                    <div class="hotel-card" style="padding: 2rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem;">
+                            <div>
+                                <span class="location">📍 ${b.city}</span>
+                                <h2 style="font-weight: 300; margin: 5px 0; font-size: 1.4rem;">${b.hotel_name}</h2>
+                            </div>
+                            <span style="font-size: 9px; background: #f0f0f0; padding: 4px 8px; text-transform: uppercase; letter-spacing: 1px;">${b.status}</span>
+                        </div>
+                        <p style="font-size: 13px; color: #666; margin-bottom: 1.5rem;">
+                            ${b.check_in} — ${b.check_out}
+                        </p>
+                        <div class="card-footer">
+                            <span class="price">$${b.total_price}</span>
+                            <div style="display: flex; gap: 10px;">
+                                <button onclick="openModal(${b.id}, '${b.check_in}', '${b.check_out}')" style="padding: 6px 12px; font-size: 9px;">Изменить</button>
+                                <button onclick="cancelBooking(${b.id})" style="padding: 6px 12px; font-size: 9px; border-color: #e74c3c; color: #e74c3c;">Отмена</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                document.getElementById('bookings-list').innerHTML = '<p>Ошибка связи с сервером.</p>';
+            }
+        }
+
+        function openModal(id, checkIn, checkOut) {
+            document.getElementById('edit-booking-id').value = id;
+            document.getElementById('new-check-in').value = checkIn;
+            document.getElementById('new-check-out').value = checkOut;
+            document.getElementById('editModal').style.display = 'flex';
+        }
+
+        function closeModal() { document.getElementById('editModal').style.display = 'none'; }
+
+        async function saveChanges() {
+            const id = document.getElementById('edit-booking-id').value;
+            const check_in = document.getElementById('new-check-in').value;
+            const check_out = document.getElementById('new-check-out').value;
+            const token = localStorage.getItem('access_token');
+
+            const response = await fetch(`/bookings/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ hotel_id: 0, check_in, check_out })
+            });
+
+            if (response.ok) { closeModal(); fetchMyBookings(); }
+            else { alert("Ошибка при обновлении"); }
+        }
+
+        async function cancelBooking(id) {
+            if (!confirm("Вы уверены, что хотите отменить бронирование?")) return;
+            const token = localStorage.getItem('access_token');
+            const response = await fetch(`/bookings/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) fetchMyBookings();
+        }
+
+        window.onload = () => {
+            updateNav();
+            fetchMyBookings();
+        };
+    </script>
+</body>
+</html>

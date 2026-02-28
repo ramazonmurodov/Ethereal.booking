@@ -1,0 +1,5 @@
+.env
+hotel.db
+*.db
+__pycache__/
+.venv/

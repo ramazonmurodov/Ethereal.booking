@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Бронирование — ETHEREAL</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo"><a href="index.html">ETHEREAL</a></div>
+        <div class="nav-links">
+            <a href="index.html">← Назад к отелям</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div id="hotel-details">
+            <p style="text-align: center; margin-top: 50px; opacity: 0.5;">Загрузка деталей убежища...</p>
+        </div>
+    </main>
+
+    <script>
+        async function fetchHotelDetails() {
+            const hotelId = new URLSearchParams(window.location.search).get('id');
+            if (!hotelId) { window.location.href = 'index.html'; return; }
+
+            const response = await fetch(`/hotels/${hotelId}`);
+            const hotel = await response.json();
+            const today = new Date().toISOString().split('T')[0];
+
+            document.getElementById('hotel-details').innerHTML = `
+                <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 4rem; margin-top: 3rem;">
+                    <div class="hotel-image">
+                        <img src="${hotel.image_url}" style="width: 100%; height: 500px; border-radius: 4px;">
+                    </div>
+                    <div class="details-info">
+                        <span class="location">📍 ${hotel.city}</span>
+                        <h1 style="font-weight: 200; font-size: 3rem; margin: 10px 0;">${hotel.name}</h1>
+                        <p style="color: #666; margin-bottom: 2rem;">${hotel.description}</p>
+
+                        <div style="background: white; border: 1px solid #D1D1D1; padding: 2rem; border-radius: 4px;">
+                            <h3 style="margin-top: 0; font-weight: 400;">ЗАБРОНИРОВАТЬ</h3>
+                            <div style="margin-bottom: 1.5rem;">
+                                <label style="font-size: 10px; text-transform: uppercase; display: block; margin-bottom: 5px;">Заезд</label>
+                                <input type="date" id="check_in" min="${today}" style="width: 100%; padding: 10px; border: 1px solid #ddd;">
+                            </div>
+                            <div style="margin-bottom: 1.5rem;">
+                                <label style="font-size: 10px; text-transform: uppercase; display: block; margin-bottom: 5px;">Выезд</label>
+                                <input type="date" id="check_out" min="${today}" style="width: 100%; padding: 10px; border: 1px solid #ddd;">
+                            </div>
+                            <div style="font-size: 1.5rem; margin-bottom: 1.5rem;">$${hotel.price} <small style="font-size: 0.8rem; opacity: 0.5;">/ НОЧЬ</small></div>
+                            <button class="book-now-btn" style="width: 100%;" onclick="confirmBooking(${hotel.id})">Подтвердить бронь</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function confirmBooking(hotelId) {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                alert("Пожалуйста, войдите в систему для бронирования.");
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const check_in = document.getElementById('check_in').value;
+            const check_out = document.getElementById('check_out').value;
+
+            if (!check_in || !check_out) {
+                alert("Пожалуйста, выберите даты.");
+                return;
+            }
+
+            try {
+                const response = await fetch('/bookings/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ hotel_id: hotelId, check_in, check_out })
+                });
+
+                if (response.ok) {
+                    alert('Бронирование успешно создано!');
+                    window.location.href = 'profile.html';
+                } else {
+                    const error = await response.json();
+                    alert('Ошибка: ' + (error.detail || 'Не удалось забронировать'));
+                }
+            } catch (e) { alert('Ошибка связи с сервером'); }
+        }
+        window.onload = fetchHotelDetails;
+    </script>
+</body>
+</html>

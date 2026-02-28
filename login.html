@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Вход — ETHEREAL</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body style="background: #F5F5F0;">
+    <div class="auth-card">
+        <a href="index.html" class="logo-link" style="display:block; margin-bottom: 30px;">ETHEREAL</a>
+        <h3 id="title" style="font-weight: 300;">ВХОД</h3>
+
+        <input type="text" id="username" placeholder="Ваше имя" style="display: none;">
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="password" placeholder="Пароль">
+
+        <button onclick="submitAuth()" id="btn-text" style="width: 100%;">Войти</button>
+        <p onclick="toggle()" id="toggle-text" style="font-size: 10px; cursor: pointer; margin-top: 20px; color: #888;">СОЗДАТЬ АККАУНТ</p>
+    </div>
+
+    <script>
+        let isLogin = true;
+        function toggle() {
+            isLogin = !isLogin;
+            document.getElementById('title').innerText = isLogin ? 'ВХОД' : 'РЕГИСТРАЦИЯ';
+            document.getElementById('username').style.display = isLogin ? 'none' : 'block';
+            document.getElementById('btn-text').innerText = isLogin ? 'Войти' : 'Создать аккаунт';
+        }
+
+        async function submitAuth() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const username = document.getElementById('username').value;
+            const path = isLogin ? '/login' : '/register';
+
+            const res = await fetch(path, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ email, password, username })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                if (isLogin) {
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('user_name', data.username);
+                    window.location.href = 'index.html';
+                } else {
+                    alert('Успех! Теперь войдите.');
+                    toggle();
+                }
+            } else { alert(data.detail); }
+        }
+    </script>
+</body>
+</html>
